@@ -1,110 +1,161 @@
-# FHEVM Hardhat Template
+# VeilVote
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+VeilVote is a privacy-preserving onchain voting application built on Zama FHEVM. It lets anyone create polls with 2 to 4 options and a defined time window. Votes are submitted as encrypted choices, tallies are updated homomorphically, and results become publicly decryptable only after the poll ends.
 
-## Quick Start
+## Project Goals
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+- Provide a simple, permissionless voting system with encrypted ballots.
+- Keep vote choices private while still enabling onchain tallying.
+- Reveal results only after the poll has ended, without trusting a centralized tallying server.
+- Offer a clean developer workflow that is easy to deploy and integrate into a frontend.
 
-### Prerequisites
+## Problems Solved
 
-- **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
+- On public chains, plaintext votes can expose voter intent, enable coercion, and invite vote buying.
+- Offchain voting tools often require trusted operators and provide limited auditability.
+- VeilVote keeps ballots secret while preserving onchain verifiability and predictable rules.
 
-### Installation
+## Advantages
 
-1. **Install dependencies**
+- Privacy by default: ballots are never stored in plaintext onchain.
+- Encrypted tallying: results are computed without revealing individual choices.
+- Permissionless lifecycle: anyone can create a poll and anyone can end it once the deadline passes.
+- Transparent rules: time windows and option limits are enforced onchain.
+- Simple integration: a single contract and a straightforward frontend flow.
 
-   ```bash
-   npm install
-   ```
+## Core Features
 
-2. **Set up environment variables**
+- Create polls with a name, 2 to 4 options, a start time, and an end time.
+- Encrypted voting via Zama FHEVM input proofs.
+- Encrypted tallies updated on each vote.
+- Poll ending that makes tallies publicly decryptable.
+- Read-only access to poll metadata, options, encrypted votes, and encrypted tallies.
 
-   ```bash
-   npx hardhat vars set MNEMONIC
+## Tech Stack
 
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
+- Smart contracts: Solidity, Zama FHEVM, Hardhat, hardhat-deploy, TypeChain.
+- Frontend: React, Vite, RainbowKit, wagmi, viem (reads), ethers (writes).
+- Zama relayer SDK for encryption and decryption workflows.
+- Tooling: TypeScript, ESLint, Prettier, npm.
 
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
+## How It Works
 
-3. **Compile and test**
+1. A poll creator calls `createPoll` with a name, option labels, and time bounds.
+2. A voter encrypts their choice offchain using FHEVM tooling and submits it to `vote`.
+3. The contract validates eligibility and homomorphically increments encrypted tallies.
+4. After the end time, any account can call `endPoll`.
+5. Encrypted tallies become publicly decryptable; clients can decrypt and display final counts.
 
-   ```bash
-   npm run compile
-   npm run test
-   ```
+## Contract Architecture
 
-4. **Deploy to local network**
+- `VeilVote.sol` stores poll metadata, options, encrypted votes, and encrypted tallies.
+- Poll metadata includes creator, name, time bounds, option count, and ended flag.
+- Constraints are enforced onchain:
+  - Options must be between 2 and 4.
+  - Start time must be before end time and end time must be in the future.
+  - Voting is allowed only within the time window.
+  - One vote per address per poll.
+- Tallies remain encrypted until the poll is ended.
 
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
+## Frontend Architecture
 
-5. **Deploy to Sepolia Testnet**
+- Wallet connection via RainbowKit and wagmi.
+- Reads use viem; writes use ethers for FHEVM compatibility.
+- ABI and address are synced from `deployments/sepolia/VeilVote.json` into `frontend/src/config/contracts.ts`.
+- The frontend does not require environment variables; configuration is handled in TypeScript.
 
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
+## Repository Layout
 
-6. **Test on Sepolia Testnet**
+- `contracts/` smart contracts
+- `deploy/` deployment scripts
+- `tasks/` Hardhat tasks for CLI workflows
+- `test/` test suites
+- `frontend/` React application
+- `scripts/` utility scripts (ABI sync)
 
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
+## Setup and Development
 
-## 📁 Project Structure
+### Requirements
 
+- Node.js 20+
+- npm 7+
+
+### Install dependencies
+
+```bash
+npm install
 ```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
+
+### Compile and test
+
+```bash
+npm run compile
+npm run test
 ```
 
-## 📜 Available Scripts
+### Deploy to Sepolia
 
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
+1. Create a `.env` file with:
+   - `INFURA_API_KEY`
+   - `PRIVATE_KEY`
+   - Optional: `ETHERSCAN_API_KEY`
+2. Deploy the contract:
 
-## 📚 Documentation
+```bash
+npm run deploy:sepolia
+```
 
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
+3. Sync the ABI and address into the frontend:
 
-## 📄 License
+```bash
+node scripts/sync-frontend-contracts.js
+```
 
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
+4. Optional verification:
 
-## 🆘 Support
+```bash
+npm run verify:sepolia -- <CONTRACT_ADDRESS>
+```
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+### Useful Hardhat tasks
 
----
+```bash
+npx hardhat task:veilvote:address
+npx hardhat task:veilvote:create-poll --name "My Poll" --options "A,B,C"
+npx hardhat task:veilvote:vote --poll 1 --choice 0
+npx hardhat task:veilvote:user-decrypt-tallies --poll 1
+```
 
-**Built with ❤️ by the Zama team**
+### Run the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Connect your wallet to Sepolia and interact with the deployed contract.
+
+## Testing Notes
+
+- Contract tests are located under `test/` and use the Hardhat test runner.
+- Sepolia tests can be run with `npm run test:sepolia` after deployment.
+
+## Limitations
+
+- Polls support a maximum of 4 options.
+- One vote per address per poll.
+- Results are not publicly decryptable until a poll is ended.
+- Encrypted tallies require FHEVM tooling to decrypt on the client side.
+
+## Future Plans
+
+- Richer indexing and discovery for polls (search, filtering, and pagination).
+- Better UX for showing encrypted and decrypted states with clear progress feedback.
+- Optional vote updates before the poll ends.
+- Additional poll types, such as multi-select or weighted voting.
+- Expanded analytics that preserve privacy while highlighting participation trends.
+
+## License
+
+BSD-3-Clause-Clear. See `LICENSE` for details.
